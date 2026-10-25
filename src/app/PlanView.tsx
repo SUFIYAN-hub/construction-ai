@@ -2,9 +2,10 @@ import ReactMarkdown from "react-markdown"
 import { PlanActions } from "./PlanActions"
 import { ComplianceChecklist } from "./ComplianceChecklist"
 import { CostEstimator } from "./CostEstimator"
-import type { Check, HouseType } from "@/lib/floorplan"
+import { House3D } from "./House3D"
+import type { Check, HouseType, PlanInput } from "@/lib/floorplan"
 
-export function PlanView({ title, svgData, roadmapText, summary, projectId, shareToken, checks, costInput }: {
+export function PlanView({ title, svgData, roadmapText, summary, projectId, shareToken, checks, costInput, planInput }: {
   title: string
   svgData: string
   roadmapText: string
@@ -13,6 +14,7 @@ export function PlanView({ title, svgData, roadmapText, summary, projectId, shar
   shareToken?: string | null
   checks?: Check[]
   costInput?: { plotLength: number; plotWidth: number; roadWidth: number; houseType: HouseType }
+  planInput?: PlanInput
 }) {
   return (
     <div style={{ maxWidth: 760, margin: "0 auto", padding: "40px 32px" }}>
@@ -30,6 +32,8 @@ export function PlanView({ title, svgData, roadmapText, summary, projectId, shar
       <div className="chalk-line" style={{ marginTop: 8, marginBottom: 20 }} />
       <div style={{ border: "1px solid var(--border)", background: "white", padding: 16, marginBottom: 40 }}
         dangerouslySetInnerHTML={{ __html: svgData }} />
+
+      {planInput && <House3D input={planInput} />}
 
       <ComplianceChecklist checks={checks ?? []} />
 

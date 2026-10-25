@@ -17,10 +17,30 @@ export interface Check {
   clause: string
 }
 
+export interface ModelRoom {
+  name: string
+  short: string
+  kind: "bedroom" | "living" | "kitchen" | "bathroom"
+  x: number // metres from the left edge of the plot
+  y: number // metres from the rear edge of the plot (the road is at y = plotLength)
+  w: number
+  h: number
+  ok: boolean // meets the NBC minimums
+}
+
+export interface HouseModel {
+  plotWidth: number
+  plotLength: number
+  buildable: { x: number; y: number; w: number; h: number } | null
+  rooms: ModelRoom[]
+  passage: { x: number; y: number; w: number; h: number } | null
+}
+
 export interface PlanResult {
   svg: string
   checks: Check[]
   notes: string
+  model: HouseModel
 }
 
 type RoomKind = "bedroom" | "living" | "kitchen" | "bathroom"
@@ -298,7 +318,17 @@ export function generateFloorPlan(input: PlanInput): PlanResult {
     (buildable ? `Buildable area about ${Math.round(env.w * env.h)} sq m. ` : "No buildable area remains after setbacks. ") +
     (problems.length ? `NBC checks that fail: ${problems.join(", ")}.` : "All NBC checks in the layout pass.")
 
-  return { svg: drawSvg(input, env, placed, failing, buildable, services), checks, notes }
+  const model: HouseModel = {
+    plotWidth: input.plotWidth,
+    plotLength: input.plotLength,
+    buildable: buildable ? { ...env } : null,
+    rooms: placed.map((r) => ({
+      name: r.name, short: r.short, kind: r.kind, x: r.x, y: r.y, w: r.w, h: r.h, ok: !failing.has(r.name),
+    })),
+    passage: services ? { x: services.x, y: services.y, w: services.w, h: services.h } : null,
+  }
+
+  return { svg: drawSvg(input, env, placed, failing, buildable, services), checks, notes, model }
 }
 
 export function parseChecks(json: string | null | undefined): Check[] {
