@@ -1,0 +1,10 @@
+[
+  { "question": "What is the smallest bedroom I am allowed to build?", "expected": "Cl.12.2.2" },
+  { "question": "How wide does a living room have to be at minimum?", "expected": "Cl.12.2.2" },
+  { "question": "Minimum size of a kitchen in a house?", "expected": "Cl.12.3.2" },
+  { "question": "How small can a bathroom be?", "expected": "Cl.12.4.2" },
+  { "question": "My plot is on a narrow lane. How wide must the road be for building approval?", "expected": "Cl.4.3" },
+  { "question": "How much open space must I leave on the sides of a detached house?", "expected": "Cl.8.2.1.3" },
+  { "question": "What setback do I need in front of my house?", "expected": "Cl.8.2.1" },
+  { "question": "Can I build a row house with no gap on the sides?", "expected": "Cl.8.2.1.3" }
+]

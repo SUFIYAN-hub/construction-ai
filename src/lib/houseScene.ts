@@ -103,18 +103,48 @@ export function createHouseScene(container: HTMLElement, model: HouseModel): Hou
   const walls = new THREE.Group()
   world.add(walls)
 
-  const addBox = (cx: number, cz: number, sx: number, sz: number) => {
-    const geo = new THREE.BoxGeometry(sx, WALL_H, sz)
-    const mesh = new THREE.Mesh(geo, wallMat)
-    mesh.position.set(cx, WALL_H / 2, cz)
-    mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat))
+  const glassMat = new THREE.MeshStandardMaterial({ color: "#8FB3E8", transparent: true, opacity: 0.45, roughness: 0.2 })
+  const doorMat = new THREE.MeshStandardMaterial({ color: "#8A5A3C", roughness: 0.8 })
+  const openings = model.openings
+
+  // axis-aligned slab along a wall line: `a`..`b` along the wall, y0..y1 in height
+  const slab = (orient: "h" | "v", c: number, a: number, b: number, y0: number, y1: number, thick: number, mat: THREE.Material, edges: boolean) => {
+    if (b - a < 1e-4 || y1 - y0 < 1e-4) return
+    const len = b - a
+    const geo = orient === "h" ? new THREE.BoxGeometry(len, y1 - y0, thick) : new THREE.BoxGeometry(thick, y1 - y0, len)
+    const mesh = new THREE.Mesh(geo, mat)
+    const mid = (a + b) / 2
+    mesh.position.set(orient === "h" ? mid : c, (y0 + y1) / 2, orient === "h" ? c : mid)
+    if (edges) mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat))
     walls.add(mesh)
   }
+
+  // one wall run, with any doors/windows on that line cut out of it
+  const wall = (orient: "h" | "v", c: number, a: number, b: number) => {
+    const cuts = openings
+      .filter((o) => o.orient === orient && Math.abs((orient === "h" ? o.y : o.x) - c) < 0.06)
+      .map((o) => ({ o, s: orient === "h" ? o.x : o.y }))
+      .filter(({ o, s }) => s < b - 1e-6 && s + o.len > a + 1e-6)
+      .sort((p, q) => p.s - q.s)
+    let cur = a
+    for (const { o, s } of cuts) {
+      const s0 = Math.max(a, s)
+      const e0 = Math.min(b, s + o.len)
+      slab(orient, c, cur, s0, 0, WALL_H, WALL_T, wallMat, true)
+      slab(orient, c, s0, e0, 0, o.sill, WALL_T, wallMat, true)
+      slab(orient, c, s0, e0, o.sill + o.height, WALL_H, WALL_T, wallMat, true)
+      if (o.kind === "window") slab(orient, c, s0, e0, o.sill, o.sill + o.height, 0.04, glassMat, false)
+      else slab(orient, c, s0, e0, 0, o.height, 0.06, doorMat, false)
+      cur = Math.max(cur, e0)
+    }
+    slab(orient, c, cur, b, 0, WALL_H, WALL_T, wallMat, true)
+  }
+
   const addOutline = (x: number, y: number, w: number, h: number) => {
-    addBox(x + w / 2, y, w + WALL_T, WALL_T)
-    addBox(x + w / 2, y + h, w + WALL_T, WALL_T)
-    addBox(x, y + h / 2, WALL_T, h - WALL_T)
-    addBox(x + w, y + h / 2, WALL_T, h - WALL_T)
+    wall("h", y, x - WALL_T / 2, x + w + WALL_T / 2)
+    wall("h", y + h, x - WALL_T / 2, x + w + WALL_T / 2)
+    wall("v", x, y + WALL_T / 2, y + h - WALL_T / 2)
+    wall("v", x + w, y + WALL_T / 2, y + h - WALL_T / 2)
   }
 
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity

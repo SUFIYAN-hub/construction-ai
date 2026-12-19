@@ -66,6 +66,7 @@ model Subscription {
   monthlyUsageCount  Int      @default(0)
   usageResetAt       DateTime @default(now())
   createdAt          DateTime @default(now())
+  lastRequestAt DateTime? 
 }
 
 model Project {
@@ -77,6 +78,7 @@ model Project {
   createdAt    DateTime      @default(now())
   messages     Message[]
   planRequest  PlanRequest?
+   @@index([userId, createdAt])
 }
 
 model Message {
@@ -88,6 +90,8 @@ model Message {
   role       String
   content    String
   createdAt  DateTime @default(now())
+   @@index([projectId, createdAt])         
+  @@index([userId, createdAt])
 }
 
 model PlanRequest {
@@ -122,4 +126,9 @@ model CodeReference {
   content   String
   embedding Unsupported("vector(768)")
   createdAt DateTime @default(now())
+}
+
+model AiUsageDay {
+  day   String @id
+  count Int    @default(0)
 }

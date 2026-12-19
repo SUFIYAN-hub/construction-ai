@@ -28,12 +28,24 @@ export interface ModelRoom {
   ok: boolean // meets the NBC minimums
 }
 
+export interface Opening {
+  kind: "door" | "window"
+  orient: "h" | "v" // h: wall runs along x at y; v: wall runs along y at x
+  x: number // start (lower coordinate) in metres from the left edge of the plot
+  y: number // start in metres from the rear edge of the plot
+  len: number
+  sill: number // height of the bottom edge above the floor
+  height: number
+  into?: "N" | "S" | "E" | "W" // door swing direction (into the room it belongs to)
+}
+
 export interface HouseModel {
   plotWidth: number
   plotLength: number
   buildable: { x: number; y: number; w: number; h: number } | null
   rooms: ModelRoom[]
   passage: { x: number; y: number; w: number; h: number } | null
+  openings: Opening[]
 }
 
 export interface PlanResult {
@@ -116,13 +128,153 @@ function placeBand(rooms: RoomSpec[], x0: number, y0: number, width: number, dep
   })
 }
 
+
+function freeIntervals(lo: number, hi: number, blocked: [number, number][]): [number, number][] {
+  const out: [number, number][] = []
+  let cur = lo
+  for (const b of [...blocked].sort((a, c) => a[0] - c[0])) {
+    if (b[0] > cur + 1e-6) out.push([cur, b[0]])
+    cur = Math.max(cur, b[1])
+  }
+  if (hi > cur + 1e-6) out.push([cur, hi])
+  return out
+}
+
+// Start coordinate for an opening of `len` inside the widest free interval within [lo, hi], or null.
+function pickSpot(intervals: [number, number][], lo: number, hi: number, len: number): number | null {
+  let best: { start: number; width: number } | null = null
+  for (const [a, b] of intervals) {
+    const s = Math.max(a, lo) + 0.02
+    const e = Math.min(b, hi) - 0.02
+    if (e - s >= len && (!best || e - s > best.width)) best = { start: (s + e) / 2 - len / 2, width: e - s }
+  }
+  return best ? best.start : null
+}
+
+function buildOpenings(placed: PlacedRoom[], services: Services | null, plotWidth: number): Opening[] {
+  const out: Opening[] = []
+  if (!placed.length) return out
+  const minX = Math.min(...placed.map((r) => r.x))
+  const maxX = Math.max(...placed.map((r) => r.x + r.w))
+  const leftOpen = minX > 1.0 // open space beside the house, so side windows are allowed
+  const rightOpen = plotWidth - maxX > 1.0
+  const baths = placed.filter((r) => r.kind === "bathroom")
+  const passFree = services
+    ? freeIntervals(services.x, services.x + services.w, baths.map((b): [number, number] => [b.x, b.x + b.w]))
+    : null
+
+  const door = (orient: "h" | "v", x: number, y: number, len: number, into: "N" | "S" | "E" | "W") =>
+    out.push({ kind: "door", orient, x, y, len, sill: 0, height: 2.1, into })
+  const win = (orient: "h" | "v", x: number, y: number, len: number, sill = 0.9, height = 1.2) =>
+    out.push({ kind: "window", orient, x, y, len, sill, height })
+  const sideWindows = (r: PlacedRoom, len: number, sill?: number, height?: number) => {
+    const l = Math.min(len, r.h - 0.8)
+    if (l < 0.5) return
+    if (leftOpen && Math.abs(r.x - minX) < 1e-6) win("v", r.x, r.y + (r.h - l) / 2, l, sill, height)
+    if (rightOpen && Math.abs(r.x + r.w - maxX) < 1e-6) win("v", r.x + r.w, r.y + (r.h - l) / 2, l, sill, height)
+  }
+
+  const hasLiving = placed.some((r) => r.kind === "living")
+  for (const r of placed) {
+    if (r.kind === "bedroom") {
+      for (const dl of [0.9, 0.8, 0.75]) {
+        const spot = pickSpot(passFree ?? [[r.x, r.x + r.w]], r.x, r.x + r.w, dl)
+        if (spot !== null) {
+          door("h", spot, r.y + r.h, dl, "N")
+          break
+        }
+      }
+      const wl = Math.min(1.5, r.w - 0.8)
+      if (wl >= 0.6) win("h", r.x + (r.w - wl) / 2, r.y, wl)
+      sideWindows(r, 1.2)
+    } else if (r.kind === "bathroom") {
+      const end = r.x + r.w
+      const east = passFree?.find(([a, b]) => Math.abs(a - end) < 1e-6 && b - a >= 0.8)
+      const west = passFree?.find(([a, b]) => Math.abs(b - r.x) < 1e-6 && b - a >= 0.8)
+      const dy = r.y + (r.h - 0.75) / 2
+      if (east) door("v", end, dy, 0.75, "W")
+      else if (west) door("v", r.x, dy, 0.75, "E")
+      else door("h", r.x + (r.w - 0.75) / 2, r.y + r.h, 0.75, "N")
+      sideWindows(r, 0.6, 1.5, 0.6)
+    } else if (r.kind === "living") {
+      const ys = r.y + r.h
+      if (r.w >= 2.0) door("h", r.x + 0.5, ys, 1.0, "N") // main entrance from the road side
+      const from = r.x + 1.8
+      const avail = r.x + r.w - 0.4 - from
+      if (avail >= 1.0) {
+        const wl = Math.min(1.8, avail)
+        win("h", from + (avail - wl) / 2, ys, wl)
+      }
+      const spot = passFree ? pickSpot(passFree, r.x, r.x + r.w, 1.0) : null
+      if (spot !== null) door("h", spot, r.y, 1.0, "S")
+      sideWindows(r, 1.5)
+    } else if (r.kind === "kitchen") {
+      const wl = Math.min(1.2, r.w - 0.8)
+      if (wl >= 0.6) win("h", r.x + (r.w - wl) / 2, r.y + r.h, wl)
+      if (hasLiving && r.h >= 1.2) door("v", r.x, r.y + (r.h - 0.9) / 2, 0.9, "E")
+      sideWindows(r, 1.0)
+    }
+  }
+  return out
+}
+
+function roomsWithoutDoor(rooms: PlacedRoom[], openings: Opening[]): string[] {
+  const E = 1e-6
+  const doors = openings.filter((o) => o.kind === "door")
+  return rooms
+    .filter(
+      (r) =>
+        !doors.some((d) =>
+          d.orient === "h"
+            ? (Math.abs(d.y - r.y) < E || Math.abs(d.y - (r.y + r.h)) < E) && d.x >= r.x - E && d.x + d.len <= r.x + r.w + E
+            : (Math.abs(d.x - r.x) < E || Math.abs(d.x - (r.x + r.w)) < E) && d.y >= r.y - E && d.y + d.len <= r.y + r.h + E
+        )
+    )
+    .map((r) => r.name)
+}
+
+function openingSvg(o: Opening, pad: number, scale: number): string {
+  const px = (m: number) => pad + m * scale
+  const x1 = px(o.x)
+  const y1 = px(o.y)
+  const x2 = o.orient === "h" ? px(o.x + o.len) : x1
+  const y2 = o.orient === "v" ? px(o.y + o.len) : y1
+  const n = (v: number) => v.toFixed(1)
+  const parts: string[] = [
+    `<line x1="${n(x1)}" y1="${n(y1)}" x2="${n(x2)}" y2="${n(y2)}" stroke="#F1EEE7" stroke-width="3.5"/>`,
+  ]
+  if (o.kind === "window") {
+    const d = 1.6
+    if (o.orient === "h") {
+      parts.push(`<line x1="${n(x1)}" y1="${n(y1 - d)}" x2="${n(x2)}" y2="${n(y2 - d)}" stroke="#1E4FBF" stroke-width="1"/>`)
+      parts.push(`<line x1="${n(x1)}" y1="${n(y1 + d)}" x2="${n(x2)}" y2="${n(y2 + d)}" stroke="#1E4FBF" stroke-width="1"/>`)
+    } else {
+      parts.push(`<line x1="${n(x1 - d)}" y1="${n(y1)}" x2="${n(x2 - d)}" y2="${n(y2)}" stroke="#1E4FBF" stroke-width="1"/>`)
+      parts.push(`<line x1="${n(x1 + d)}" y1="${n(y1)}" x2="${n(x2 + d)}" y2="${n(y2)}" stroke="#1E4FBF" stroke-width="1"/>`)
+    }
+    return parts.join("")
+  }
+  // door: leaf hinged at the start of the opening, swinging into the room
+  const L = o.len * scale
+  const dir = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] }[o.into ?? "S"]
+  const leafX = x1 + dir[0] * L
+  const leafY = y1 + dir[1] * L
+  const e1 = [x2 - x1, y2 - y1]
+  const e2 = [leafX - x1, leafY - y1]
+  const sweep = e1[0] * e2[1] - e1[1] * e2[0] > 0 ? 1 : 0
+  parts.push(`<line x1="${n(x1)}" y1="${n(y1)}" x2="${n(leafX)}" y2="${n(leafY)}" stroke="#211F1B" stroke-width="1.2"/>`)
+  parts.push(`<path d="M ${n(x2)} ${n(y2)} A ${n(L)} ${n(L)} 0 0 ${sweep} ${n(leafX)} ${n(leafY)}" fill="none" stroke="#8C887E" stroke-width="0.8"/>`)
+  return parts.join("")
+}
+
 function drawSvg(
   input: PlanInput,
   env: { x: number; y: number; w: number; h: number },
   placed: PlacedRoom[],
   failing: Set<string>,
   buildable: boolean,
-  services: Services | null
+  services: Services | null,
+  openings: Opening[]
 ): string {
   const pad = 40
   const scale = Math.min(34, 560 / input.plotWidth, 560 / input.plotLength)
@@ -130,7 +282,7 @@ function drawSvg(
   const H = input.plotLength * scale
   const roadH = 24
   const vbW = W + pad * 2
-  const vbH = H + pad * 2 + roadH + 36
+  const vbH = H + pad * 2 + roadH + 50
   const n = (v: number) => v.toFixed(1)
   const sx = (m: number) => n(pad + m * scale)
 
@@ -188,9 +340,12 @@ function drawSvg(
     }
   }
 
+  for (const o of openings) p.push(openingSvg(o, pad, scale))
+
   const ly = roadY + roadH + 18
   p.push(`<text x="${pad}" y="${n(ly)}" font-family="IBM Plex Sans, sans-serif" font-size="10" fill="#8C887E">Blue-tinted margin = open space required by setbacks</text>`)
   p.push(`<text x="${pad}" y="${n(ly + 14)}" font-family="IBM Plex Sans, sans-serif" font-size="10" fill="#8C887E">Rust-tinted rooms are below NBC minimums · sizes in metres</text>`)
+  p.push(`<text x="${pad}" y="${n(ly + 28)}" font-family="IBM Plex Sans, sans-serif" font-size="10" fill="#8C887E">Door and window positions are indicative, not a final design</text>`)
 
   return `<svg viewBox="0 0 ${n(vbW)} ${n(vbH)}" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Floor plan">${p.join("")}</svg>`
 }
@@ -234,6 +389,7 @@ export function generateFloorPlan(input: PlanInput): PlanResult {
   let services: Services | null = null
   let scaleFactor = 1
   let bathOverflow = false
+  let bathUnplaced = 0
   const bandArea = canPlace ? env.w * availH : 0
 
   if (canPlace) {
@@ -254,12 +410,25 @@ export function generateFloorPlan(input: PlanInput): PlanResult {
     if (baths.length) {
       const bw = BATH_AREA / BATH_DEPTH
       let prevEnd = x0
-      baths.forEach((b, i) => {
-        const x = Math.max(bedPlaced[i]?.x ?? x0, prevEnd)
+      // extra bathrooms are shared out between the bedrooms in turn, so no bedroom's door gets blocked
+      const nBeds = bedPlaced.length
+      const order = baths
+        .map((b, i) => ({ b, g: nBeds ? i % nBeds : 0, k: nBeds ? Math.floor(i / nBeds) : i }))
+        .sort((p, q) => p.g - q.g || p.k - q.k)
+      for (const { b, g } of order) {
+        const x = Math.max(bedPlaced[g]?.x ?? x0, prevEnd)
+        if (x + bw > x0 + fw + 1e-6) {
+          bathUnplaced++ // never draw a bathroom outside the house
+          continue
+        }
         bathPlaced.push({ ...b, x, y, w: bw, h: BATH_DEPTH })
         prevEnd = x + bw
+      }
+      bathPlaced.forEach((b, i) => {
+        b.name = `Bathroom ${i + 1}`
+        b.short = `Bath ${i + 1}`
       })
-      bathOverflow = prevEnd > x0 + fw + 1e-6
+      bathOverflow = bathUnplaced > 0
       services = { x: x0, y, w: fw, h: BATH_DEPTH, gapX: prevEnd, gapW: Math.max(0, x0 + fw - prevEnd) }
       y += BATH_DEPTH
     }
@@ -295,7 +464,7 @@ export function generateFloorPlan(input: PlanInput): PlanResult {
       checks.push({
         label: "Bathroom fit",
         status: "fail",
-        detail: "The bathrooms need more width than the buildable area offers. Reduce the bathroom count or use a wider plot or a row type.",
+        detail: `${bathUnplaced} of ${baths.length} bathroom${baths.length === 1 ? "" : "s"} could not fit in the house width and ${bathUnplaced === 1 ? "is" : "are"} not drawn. Reduce the bathroom count or use a wider plot or a row type.`,
         clause: "NBC 2016 Cl.12.4.2",
       })
     }
@@ -312,6 +481,17 @@ export function generateFloorPlan(input: PlanInput): PlanResult {
     }
   }
 
+  const openings = buildOpenings(placed, services, input.plotWidth)
+  const sealed = roomsWithoutDoor(placed, openings)
+  if (sealed.length) {
+    checks.push({
+      label: "Door access",
+      status: "fail",
+      detail: `${sealed.join(", ")} would have no door, because the bathrooms leave no gap in the passage. Try fewer bathrooms or a wider plot.`,
+      clause: "Layout rule (not an NBC clause)",
+    })
+  }
+
   const problems = checks.filter((c) => c.status === "fail").map((c) => c.label)
   const notes =
     `Single-storey layout, ${input.houseType} house. Setbacks: front ${sb.front} m, rear ${sb.rear} m, left ${sb.left} m, right ${sb.right} m. ` +
@@ -326,9 +506,10 @@ export function generateFloorPlan(input: PlanInput): PlanResult {
       name: r.name, short: r.short, kind: r.kind, x: r.x, y: r.y, w: r.w, h: r.h, ok: !failing.has(r.name),
     })),
     passage: services ? { x: services.x, y: services.y, w: services.w, h: services.h } : null,
+    openings,
   }
 
-  return { svg: drawSvg(input, env, placed, failing, buildable, services), checks, notes, model }
+  return { svg: drawSvg(input, env, placed, failing, buildable, services, model.openings), checks, notes, model }
 }
 
 export function parseChecks(json: string | null | undefined): Check[] {

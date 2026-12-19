@@ -1,0 +1,107 @@
+[
+  {
+    "question": "How deep should footings be dug for a two-story house?",
+    "expected": "NBC 2016 - Foundations",
+    "origin": "generated"
+  },
+  {
+    "question": "How small can bedrooms, kitchens, and bathrooms be when designing a house in India?",
+    "expected": "NBC 2016 - Room Sizes",
+    "origin": "generated"
+  },
+  {
+    "question": "How much open space should I leave around my house when building on a small property in India?",
+    "expected": "NBC 2016 - Setbacks",
+    "origin": "generated"
+  },
+  {
+    "question": "What is the lowest allowed ceiling height for a room?",
+    "expected": "NBC 2016 Cl.12.2.1 - Room Height General",
+    "origin": "generated"
+  },
+  {
+    "question": "What is the smallest size allowed for a bedroom under Indian building rules?",
+    "expected": "NBC 2016 Cl.12.2.2 - Habitable Room Size",
+    "origin": "generated"
+  },
+  {
+    "question": "What is the minimum ceiling height required for a kitchen?",
+    "expected": "NBC 2016 Cl.12.3 - Kitchen Height",
+    "origin": "generated"
+  },
+  {
+    "question": "How small can a kitchen be if it includes an eating space or extra storage?",
+    "expected": "NBC 2016 Cl.12.3.2 - Kitchen Size",
+    "origin": "generated"
+  },
+  {
+    "question": "How tall does a bathroom ceiling need to be?",
+    "expected": "NBC 2016 Cl.12.4.1 - Bathroom/WC Height",
+    "origin": "generated"
+  },
+  {
+    "question": "What are the standard minimum sizes required for bathrooms and toilets in house construction?",
+    "expected": "NBC 2016 Cl.12.4.2 - Bathroom/WC Size",
+    "origin": "generated"
+  },
+  {
+    "question": "What are the basic building rules for designing a bathroom?",
+    "expected": "NBC 2016 Cl.12.4.3 - Bathroom Requirements",
+    "origin": "generated"
+  },
+  {
+    "question": "What are the size and height rules for building a loft in a room?",
+    "expected": "NBC 2016 Cl.12.5 - Ledge or Loft",
+    "origin": "generated"
+  },
+  {
+    "question": "What are the rules and size limits for building a mezzanine floor?",
+    "expected": "NBC 2016 Cl.12.6 - Mezzanine Floor",
+    "origin": "generated"
+  },
+  {
+    "question": "What are the smallest allowed dimensions for a storage room in a house?",
+    "expected": "NBC 2016 Cl.12.7 - Store Room",
+    "origin": "generated"
+  },
+  {
+    "question": "What is the smallest allowed size for a home garage?",
+    "expected": "NBC 2016 Cl.12.8 - Garage Size",
+    "origin": "generated"
+  },
+  {
+    "question": "Can I turn my basement into a living space?",
+    "expected": "NBC 2016 Cl.12.9.3 - Basement Requirements",
+    "origin": "generated"
+  },
+  {
+    "question": "How wide does the road in front of my property need to be to get approval for construction?",
+    "expected": "NBC 2016 Cl.4.3 - Minimum Access Road Width",
+    "origin": "generated"
+  },
+  {
+    "question": "How wide does an approach road need to be based on how long it is?",
+    "expected": "NBC 2016 Table 1 - Access Width by Length",
+    "origin": "generated"
+  },
+  {
+    "question": "How wide does a sidewalk need to be in front of shops?",
+    "expected": "NBC 2016 Cl.4.3.2 - Footpath Width",
+    "origin": "generated"
+  },
+  {
+    "question": "How much space do I need to leave between my house and a private road inside the property?",
+    "expected": "NBC 2016 Cl.4.9 - Building Line Setback",
+    "origin": "generated"
+  },
+  {
+    "question": "How much distance do I need to leave in front of my house depending on the size of the street?",
+    "expected": "NBC 2016 Cl.8.2.1.1 - Front Open Space by Road Width",
+    "origin": "generated"
+  },
+  {
+    "question": "How much empty space do I need to leave at the back of my house?",
+    "expected": "NBC 2016 Cl.8.2.1.2 - Rear Open Space",
+    "origin": "generated"
+  }
+]

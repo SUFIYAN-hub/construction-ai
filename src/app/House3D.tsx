@@ -81,7 +81,7 @@ export function House3D({ input }: { input: PlanInput }) {
         </>
       )}
       <p style={{ fontSize: 12, color: "var(--steel)", margin: "6px 0 0", lineHeight: 1.6 }}>
-        Simple massing model of the same layout as the floor plan: single storey, 3 m walls, no doors or windows.
+        Simple massing model of the same layout as the floor plan: single storey, 3 m walls. Door and window positions are indicative.
       </p>
     </section>
   )

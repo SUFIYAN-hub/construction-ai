@@ -1,0 +1,19 @@
+{
+  "n": 29,
+  "hit1": 25,
+  "hitK": 28,
+  "mrr": 0.9022988505747127,
+  "misses": [
+    {
+      "q": "How much open space should I leave around my house when building on a small property in India?",
+      "expected": "NBC 2016 - Setbacks",
+      "got": [
+        "NBC 2016 Cl.8.2.1.1 - Front Open Space by Road Width [planning]",
+        "NBC 2016 Cl.8.2.1.3 - Side Open Space [planning]",
+        "NBC 2016 Table 4 - Side/Rear Open Space by Height [structural]",
+        "NBC 2016 Cl.8.2.1.2 - Rear Open Space [planning]"
+      ],
+      "origin": "generated"
+    }
+  ]
+}
