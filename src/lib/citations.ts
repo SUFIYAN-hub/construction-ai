@@ -30,3 +30,8 @@ export function unverifiedClauses(reply: string, codes: Code[]): string[] {
   for (const c of codes) for (const n of clauseNumbers(`${c.source} ${c.content ?? ""}`)) known.add(n)
   return [...new Set(clauseNumbers(reply))].filter((n) => !known.has(n))
 }
+
+// The search adds a category tag like " [planning]" to each source. Readers do not need it.
+export function displaySource(source: string): string {
+  return source.replace(/\s*\[[^\]]+\]\s*$/, "")
+}

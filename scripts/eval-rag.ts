@@ -87,6 +87,11 @@ async function main() {
   // 1. questions written from each row (kept in a file so you can read and edit them)
   let generated: Case[] = []
   if (!rewrite && fs.existsSync(GENERATED)) generated = JSON.parse(fs.readFileSync(GENERATED, "utf8"))
+  // forget questions for rows that are no longer in the CSV (for example rows you deleted)
+  const current = new Set(codes.map((c) => c.source))
+  const before = generated.length
+  generated = generated.filter((g) => current.has(g.expected))
+  if (generated.length < before) console.log(`Dropped ${before - generated.length} saved question(s) for rows that no longer exist`)
   const have = new Set(generated.map((g) => g.expected))
   const todo = codes.filter((c) => !have.has(c.source))
   if (todo.length) {

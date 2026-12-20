@@ -7,7 +7,7 @@ import { retrieveRelevantCodes } from "@/lib/rag"
 import { getSystemPrompt } from "@/lib/personas"
 import { withRetry, friendlyAiError, getModel } from "@/lib/gemini"
 import { reserveAiCall, releaseAiCall } from "@/lib/aiBudget"
-import { citedSources, unverifiedClauses } from "@/lib/citations"
+import { citedSources, unverifiedClauses, displaySource } from "@/lib/citations"
 
 export const maxDuration = 60
 
@@ -159,7 +159,7 @@ export async function POST(req: Request) {
           const sources = citedSources(reply, codeContext)
           const unverified = unverifiedClauses(reply, codeContext)
           let footer = sources.length
-            ? `\n\n**Sources**\n${sources.map((s) => `- ${s}`).join("\n")}`
+            ? `\n\n**Sources**\n${sources.map((s) => `- ${displaySource(s)}`).join("\n")}`
             : `\n\n*General guidance, not a specific NBC citation. Verify with your local municipal byelaws.*`
           if (unverified.length) {
             footer += `\n\n*Note: this answer mentions clause ${unverified.join(", ")}, which is not in our NBC database. Check it against the code itself before relying on it.*`

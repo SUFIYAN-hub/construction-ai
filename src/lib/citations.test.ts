@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { clauseNumbers, citedSources, unverifiedClauses } from "./citations"
+import { clauseNumbers, citedSources, unverifiedClauses, displaySource } from "./citations"
 
 const codes = [
   { source: "NBC 2016 Cl.12.2.2 - Habitable Rooms", content: "Rooms need 9.5 sq m. See also Cl.12.2.3." },
@@ -42,5 +42,13 @@ describe("unverifiedClauses", () => {
   })
   it("flags every clause when nothing was retrieved", () => {
     expect(unverifiedClauses("According to Cl.12.2.2", [])).toEqual(["12.2.2"])
+  })
+})
+
+describe("displaySource", () => {
+  it("removes the trailing category tag only", () => {
+    expect(displaySource("NBC 2016 Cl.12.2.2 - Habitable Room Size [planning]")).toBe("NBC 2016 Cl.12.2.2 - Habitable Room Size")
+    expect(displaySource("NBC 2016 Table 4 (Part 4) - Exit Capacity [structural]")).toBe("NBC 2016 Table 4 (Part 4) - Exit Capacity")
+    expect(displaySource("NBC 2016 Cl.4.3 - Access Road")).toBe("NBC 2016 Cl.4.3 - Access Road")
   })
 })
