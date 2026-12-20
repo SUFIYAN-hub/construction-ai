@@ -7,6 +7,7 @@ import { retrieveRelevantCodes } from "@/lib/rag"
 import { getSystemPrompt } from "@/lib/personas"
 import { withRetry, friendlyAiError, getModel } from "@/lib/gemini"
 import { reserveAiCall, releaseAiCall } from "@/lib/aiBudget"
+import { citedSources, unverifiedClauses } from "@/lib/citations"
 
 export const maxDuration = 60
 
@@ -14,23 +15,7 @@ const BASE_INSTRUCTION =
   "You are a construction and civil engineering assistant. Answer using the provided reference context when it's relevant to the question — cite the exact clause number from the context (for example Cl.12.2.2) rather than inventing figures. If the reference context doesn't cover the question, answer from general engineering knowledge but clearly say the answer is general guidance, not a specific NBC citation, and recommend the user verify with local municipal byelaws or a licensed engineer. Never state a specific number as an NBC requirement unless it's explicitly present in the provided context."
 
 const HISTORY_MESSAGES = 6
-const SOURCES_FOOTER = /\n\n(\*\*Sources\*\*|\*General guidance)[\s\S]*$/
-
-// Only list a source if the answer actually cites its clause number.
-function citedSources(reply: string, codes: { source: string }[]): string[] {
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const c of codes) {
-    const m = c.source.match(/Cl\.\s*(\d+(?:\.\d+)*)/)
-    if (!m || seen.has(c.source)) continue
-    const num = m[1].replace(/\./g, "\\.")
-    if (new RegExp(`(?<![\\d.])${num}(?!\\.?\\d)`).test(reply)) {
-      seen.add(c.source)
-      out.push(c.source)
-    }
-  }
-  return out
-}
+const SOURCES_FOOTER = /\n\n(\*\*Sources\*\*|\*General guidance|\*Note: this answer)[\s\S]*$/
 
 // Earlier messages as Gemini turns: footers removed, same-role neighbours merged, must start with a user turn.
 function toTurns(rows: { role: string; content: string }[]) {
@@ -118,11 +103,21 @@ export async function POST(req: Request) {
     const lastQuestion = [...history].reverse().find((t) => t.role === "user")?.text
     const searchText = message.length < 80 && lastQuestion ? `${lastQuestion.slice(0, 300)} ${message}` : message
 
+    // Building-code answers must come from the code database. If the search fails or finds nothing,
+    // say so, instead of letting the model answer from memory and quote clause numbers it may have invented.
     let codeContext: { source: string; content: string }[] = []
     try {
       codeContext = await withRetry(() => retrieveRelevantCodes(searchText))
     } catch (err) {
-      console.error("Retrieval failed, answering without reference context:", err)
+      console.error("Retrieval failed:", err)
+    }
+    if (codeContext.length === 0) {
+      await releaseAiCall()
+      await cleanup()
+      return NextResponse.json(
+        { error: "Could not search the building-code database right now. Please try again in a moment." },
+        { status: 503 }
+      )
     }
     const contextText = codeContext.map((c) => `[${c.source}]: ${c.content}`).join("\n")
 
@@ -162,9 +157,13 @@ export async function POST(req: Request) {
           if (!reply.trim()) throw new Error("Empty answer from the model")
 
           const sources = citedSources(reply, codeContext)
-          const footer = sources.length
+          const unverified = unverifiedClauses(reply, codeContext)
+          let footer = sources.length
             ? `\n\n**Sources**\n${sources.map((s) => `- ${s}`).join("\n")}`
             : `\n\n*General guidance, not a specific NBC citation. Verify with your local municipal byelaws.*`
+          if (unverified.length) {
+            footer += `\n\n*Note: this answer mentions clause ${unverified.join(", ")}, which is not in our NBC database. Check it against the code itself before relying on it.*`
+          }
           controller.enqueue(encoder.encode(footer))
 
           // Question and answer are saved together, with explicit times so their order is always right
